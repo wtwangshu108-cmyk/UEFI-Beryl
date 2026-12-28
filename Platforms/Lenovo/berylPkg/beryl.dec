@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME = berylPkg
+  PACKAGE_GUID = 8EA6F7C1-7FC9-51DC-A2BB-36977A7BF2D2
+  PACKAGE_VERSION = 0.1
+[Includes]
+  Include
+
+[Guids]
+  gBerylPayloadFileGuid = {0x0CAFF53B, 0x044F, 0x5BA4, {0x8B, 0x60, 0xC4, 0x32, 0x6E, 0x32, 0xF0, 0xF9}}

@@ -1,0 +1,13 @@
+__pycache__
+.vscode
+Build
+Conf
+
+bootpayload.bin
+BootShim.bin
+BootShim.elf
+
+Mu-*.*
+*:Zone.Identifier
+/out/
+/build-turner.log

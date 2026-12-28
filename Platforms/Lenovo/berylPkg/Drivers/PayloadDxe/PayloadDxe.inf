@@ -1,0 +1,28 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = BerylPayloadDxe
+  FILE_GUID = 6A514BDA-EE98-4385-87A9-131CB0EEBA84
+  MODULE_TYPE = DXE_DRIVER
+  ENTRY_POINT = BerylPayloadInitialize
+[Sources]
+  PayloadDxe.c
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  berylPkg/beryl.dec
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DxeServicesLib
+  MemoryAllocationLib
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+[Guids]
+  gBerylPayloadFileGuid
+[Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiFirmwareVolume2ProtocolGuid
+[Depex]
+  gEfiFirmwareVolume2ProtocolGuid
