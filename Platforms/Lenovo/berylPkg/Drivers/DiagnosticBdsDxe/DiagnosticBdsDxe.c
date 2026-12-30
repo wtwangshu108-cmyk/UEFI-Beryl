@@ -12,6 +12,7 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -220,6 +221,17 @@ STATIC EFI_STATUS LaunchUniXNU (VOID) {
         break;
       }
       mRecoveryArmed = TRUE;
+    } else if (!mAutoFastboot && mRecoveryArmed) {
+      // Payload explicitly opted out of the 31s watchdog (e.g. 30-second PID1 heartbeat test).
+      UINT32 Mode = MmioRead32 (BERYL_WDT_BASE);
+      if (Mode != MAX_UINT32 && (Mode & BIT0)) {
+        MmioWrite32 (BERYL_WDT_BASE + 8, 0x1971);
+        MmioWrite32 (BERYL_WDT_BASE, (Mode & ~BIT0) | 0x22000000);
+        MemoryFence ();
+      }
+      DEBUG ((DEBUG_WARN, "BERYL: watchdog disarmed for auto_fastboot=false payload; mode=%x\n",
+        MmioRead32 (BERYL_WDT_BASE)));
+      mRecoveryArmed = FALSE;
     }
     EfiSignalEventReadyToBoot ();
     DEBUG ((DEBUG_WARN, "BERYL: starting registered UniXNU Boot%04x\n", Options[I].OptionNumber));

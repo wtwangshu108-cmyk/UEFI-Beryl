@@ -20,6 +20,7 @@
   UefiDriverEntryPoint
   UefiBootServicesTableLib
   DebugLib
+  IoLib
   MemoryAllocationLib
   Mt6991PlatformLib
   UefiBootManagerLib

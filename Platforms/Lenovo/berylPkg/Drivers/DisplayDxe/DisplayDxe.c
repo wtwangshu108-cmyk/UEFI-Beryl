@@ -317,10 +317,7 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
   DEBUG ((DEBUG_WARN, "BERYL: GOP status=%r %ux%u pitch=%u format=%u planes=%lu\n",
     Status, FB_WIDTH, FB_HEIGHT, FB_PITCH, mInfo.PixelFormat, mScanoutCount));
   if (!EFI_ERROR (Status)) {
-    // Immediate bright-bar visual smoke test directly into all discovered planes.
-    EFI_GRAPHICS_OUTPUT_BLT_PIXEL Banner = {255, 80, 0, 255};
-    Blt (&mGop, &Banner, EfiBltVideoFill, 0, 0, 0, 0, FB_WIDTH, 320, 0);
-    DEBUG ((DEBUG_WARN, "BERYL: smoke banner drawn; p0=%x p1=%x\n",
+    DEBUG ((DEBUG_WARN, "BERYL: GOP ready; p0=%x p1=%x\n",
       *(volatile UINT32 *)(UINTN)mScanouts[0],
       mScanoutCount > 1 ? *(volatile UINT32 *)(UINTN)mScanouts[1] : 0));
     EFI_STATUS RefreshStatus = PrepareRefresh ();
