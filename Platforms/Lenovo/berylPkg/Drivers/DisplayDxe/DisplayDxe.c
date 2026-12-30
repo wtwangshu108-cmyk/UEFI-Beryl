@@ -250,7 +250,11 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
       UINT64 PlaneBase = Address;
       BOOLEAN PipeOk = FALSE;
       if ((Layer & (BIT4 | BIT8)) || (Con & BIT9) || Pitch != FB_PITCH ||
-          OvlH != FB_HEIGHT || (Format & 0x3031F) != 2) { continue; }
+          OvlH != FB_HEIGHT || (Format & 0x3031F) != 2) {
+        DEBUG ((DEBUG_WARN, "BERYL: OVL%lu EXDMA%lu skip w=%u h=%u pitch=%u fmt=%x con=%x\n",
+          Side, Unit, OvlW, OvlH, Pitch, Format, Con));
+        continue;
+      }
       if (OvlW == FB_WIDTH) {
         PipeOk = TRUE;
       } else if (OvlW == FB_HALF_WIDTH && Side == 0) {
@@ -261,7 +265,13 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
       }
       if (!PipeOk || PlaneBase < BERYL_FB_BASE ||
           PlaneBase > BERYL_FB_BASE + BERYL_FB_SIZE - FB_PLANE_SIZE ||
-          (PlaneBase - BERYL_FB_BASE) % FB_PLANE_SIZE != 0) { continue; }
+          (PlaneBase - BERYL_FB_BASE) % FB_PLANE_SIZE != 0) {
+        DEBUG ((DEBUG_WARN, "BERYL: OVL%lu EXDMA%lu reject pipe=%u plane=%lx\n",
+          Side, Unit, PipeOk, PlaneBase));
+        continue;
+      }
+      DEBUG ((DEBUG_WARN, "BERYL: OVL%lu EXDMA%lu accept plane=%lx sample=%x\n",
+        Side, Unit, PlaneBase, *(volatile UINT32 *)(UINTN)PlaneBase));
       // This board's inherited format was measured as BGRX (fmt=2).
       BOOLEAN Duplicate = FALSE;
       for (UINTN J = 0; J < mScanoutCount; J++) { if (mScanouts[J] == PlaneBase) { Duplicate = TRUE; } }
@@ -301,6 +311,12 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
   DEBUG ((DEBUG_WARN, "BERYL: GOP status=%r %ux%u pitch=%u format=%u planes=%lu\n",
     Status, FB_WIDTH, FB_HEIGHT, FB_PITCH, mInfo.PixelFormat, mScanoutCount));
   if (!EFI_ERROR (Status)) {
+    // Immediate bright-bar visual smoke test directly into all discovered planes.
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL Banner = {255, 80, 0, 255};
+    Blt (&mGop, &Banner, EfiBltVideoFill, 0, 0, 0, 0, FB_WIDTH, 320, 0);
+    DEBUG ((DEBUG_WARN, "BERYL: smoke banner drawn; p0=%x p1=%x\n",
+      *(volatile UINT32 *)(UINTN)mScanouts[0],
+      mScanoutCount > 1 ? *(volatile UINT32 *)(UINTN)mScanouts[1] : 0));
     EFI_STATUS RefreshStatus = PrepareRefresh ();
     DEBUG ((DEBUG_WARN, "BERYL: refresh setup status=%r\n", RefreshStatus));
   }

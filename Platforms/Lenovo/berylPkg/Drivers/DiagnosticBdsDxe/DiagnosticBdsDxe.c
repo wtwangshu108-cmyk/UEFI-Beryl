@@ -303,9 +303,9 @@ STATIC VOID DisplayAndInputProbe (VOID) {
     for (UINTN I = 0; I < ARRAY_SIZE (Colors); I++) {
       EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
       UINTN X = Width * I / ARRAY_SIZE (Colors), W = Width / ARRAY_SIZE (Colors);
-      Status = Gop->Blt (Gop, &Colors[I], EfiBltVideoFill, 0, 0, X, Height - 128, W, 96, 0);
+      Status = Gop->Blt (Gop, &Colors[I], EfiBltVideoFill, 0, 0, X, Height - 400, W, 320, 0);
       if (EFI_ERROR (Status)) { ReadbackOk = FALSE; continue; }
-      Status = Gop->Blt (Gop, &Pixel, EfiBltVideoToBltBuffer, X + W / 2, Height - 80, 0, 0, 1, 1, 0);
+      Status = Gop->Blt (Gop, &Pixel, EfiBltVideoToBltBuffer, X + W / 2, Height - 240, 0, 0, 1, 1, 0);
       if (EFI_ERROR (Status) || CompareMem (&Pixel, &Colors[I], 3) != 0) { ReadbackOk = FALSE; }
     }
     DEBUG ((DEBUG_WARN, "BERYL: GOP_BLT_%a (CPU readback; visibility requires observation)\n",
@@ -357,6 +357,12 @@ STATIC VOID EFIAPI DiagnosticEntry (IN EFI_BDS_ARCH_PROTOCOL *This) {
     DiagnosticHalt ();
     return;
   }
+  // Always arm a 20-second one-shot fastboot watchdog so real-hardware tests
+  // return to fastboot automatically with ramoops DRAM intact (no button presses).
+  EFI_STATUS WdtStatus = Mt6991PrepareFastbootRecovery (
+    (CONST VOID *)(UINTN)BERYL_FDT_BASE, 20, "none");
+  DEBUG ((DEBUG_WARN, "BERYL: unattended 20s fastboot watchdog status=%r\n", WdtStatus));
+  if (!EFI_ERROR (WdtStatus)) { mRecoveryArmed = TRUE; }
   // Complete the standard DXE boundary before loading filesystem EFI images.
   // SecurityStub deliberately defers those images until this event is signaled.
   EfiEventGroupSignal (&gEfiEndOfDxeEventGroupGuid);
