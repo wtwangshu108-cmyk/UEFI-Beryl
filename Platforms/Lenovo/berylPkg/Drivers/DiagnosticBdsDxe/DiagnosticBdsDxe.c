@@ -287,7 +287,7 @@ STATIC VOID DisplayAndInputProbe (VOID) {
     Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_WHITE, EFI_BLACK));
     Out->ClearScreen (Out);
     Out->EnableCursor (Out, FALSE);
-  Out->OutputString (Out, L"\r\nMu-Silicium UEFI / REDMI K Pad\r\n\r\n");
+  Out->OutputString (Out, L"\r\nMu-Silicium UEFI / Legion Y900 11 (TB711FU)\r\n\r\n");
     Out->OutputString (Out, L"Core, memory map and timer diagnostics complete.\r\n");
     Out->OutputString (Out, L"UniXNU: Volume up/down to select, tap Power to confirm.\r\n");
     Out->OutputString (Out, L"Holding Volume up for 0.7 seconds also confirms.\r\n");

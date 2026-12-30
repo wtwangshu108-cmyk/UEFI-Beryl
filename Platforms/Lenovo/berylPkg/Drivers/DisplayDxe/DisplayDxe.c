@@ -15,14 +15,16 @@
 
 // MT6991 offsets are from MiCode bsp-dali-v-oss mtk_disp_ovl_exdma.[ch].
 // Reuse inherited scanout. Clock/reset/PHY/overlay configuration stays in LK.
-// beryl panel geometry (TWRP BoardConfig.mk: 1880 x 3008); the pitch is
-// assumed 4 bytes/pixel and the inherited scanout/base must be revalidated
-// against the beryl live FDT. Dali used 1280 x 2772.
-// TODO(live.fdt): verify whether LK scanout is portrait 2560x3840 (pitch 10240)
-// or landscape 3840x2560 (pitch 15360) and confirm BERYL_FB_BASE/SIZE.
-#define FB_WIDTH  2560U
-#define FB_HEIGHT 3840U
-#define FB_PITCH  (FB_WIDTH * 4U)
+// Measured on TB711FU (ZUXOS 2.5.11.157) real hardware LK handoff:
+//   OVL0 EXDMA3/4: size=0x0A000780 (1920x2560) pitch=15360 fmt=2 con=0x1FF addr=0xF8F70000 / 0xFB4F0000
+//   OVL1 EXDMA3/4: size=0x0A000780 (1920x2560) pitch=15360 fmt=2 con=0x1FF addr=0xF8F71E00 / 0xFB4F1E00
+// Dual-pipe landscape 3840x2560 BGRX linear scanout across OVL0 (left) + OVL1 (right, +1920*4).
+// Panel is NT36536E BOE dual C-PHY video mode (vdo): continuous DRAM scanout, no DSI_START needed.
+#define FB_WIDTH       3840U
+#define FB_HEIGHT      2560U
+#define FB_HALF_WIDTH  (FB_WIDTH / 2U)
+#define FB_PITCH       (FB_WIDTH * 4U)
+#define FB_PLANE_SIZE  ((UINTN)FB_PITCH * FB_HEIGHT)
 STATIC EFI_GRAPHICS_OUTPUT_MODE_INFORMATION mInfo;
 STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE mMode;
 STATIC FRAME_BUFFER_CONFIGURE *mBlt;
@@ -152,8 +154,26 @@ STATIC EFI_STATUS EFIAPI Blt (
   Tpl = gBS->RaiseTPL (TPL_NOTIFY);
   Status = FrameBufferBlt (mBlt, Buffer, Operation, Sx, Sy, Dx, Dy, Width, Height, Delta);
   if (!EFI_ERROR (Status) && Operation != EfiBltVideoToBltBuffer && Width != 0 && Height != 0) {
-    WriteBackDataCacheRange ((VOID *)(UINTN)(mMode.FrameBufferBase + Dy * FB_PITCH + Dx * 4),
-      (Height - 1) * FB_PITCH + Width * 4);
+    UINTN Offset = Dy * FB_PITCH + Dx * 4;
+    UINTN RowBytes = Width * 4;
+    UINTN Span = (Height - 1) * FB_PITCH + RowBytes;
+    WriteBackDataCacheRange ((VOID *)(UINTN)(mMode.FrameBufferBase + Offset), Span);
+    // Mirror immediately into all secondary LK overlay planes (e.g. EXDMA4 at 0xFB4F0000)
+    // so video-mode continuous scanout always shows new pixels without pulsing DSI_START.
+    for (UINTN I = 0; I < mScanoutCount; I++) {
+      if (mScanouts[I] == BERYL_FB_BASE) { continue; }
+      if (Width == FB_WIDTH) {
+        CopyMem ((VOID *)(UINTN)(mScanouts[I] + Offset),
+                 (VOID *)(UINTN)(mMode.FrameBufferBase + Offset), Span);
+      } else {
+        for (UINTN Row = 0; Row < Height; Row++) {
+          UINTN Pos = Offset + Row * FB_PITCH;
+          CopyMem ((VOID *)(UINTN)(mScanouts[I] + Pos),
+                   (VOID *)(UINTN)(mMode.FrameBufferBase + Pos), RowBytes);
+        }
+      }
+      WriteBackDataCacheRange ((VOID *)(UINTN)(mScanouts[I] + Offset), Span);
+    }
     MemoryFence ();
     mDirty = TRUE;
   }
@@ -225,16 +245,28 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
       Address = MmioRead32 (Base + 0xF40) | ((UINT64)(MmioRead32 (Base + 0xF4C) & 15) << 32);
       DEBUG ((DEBUG_WARN, "BERYL: OVL%lu EXDMA%lu layer=%x size=%x pitch=%u fmt=%x con=%x addr=%lx\n",
         Side, Unit, Layer, Size, Pitch, Format, Con, Address));
+      UINT32 OvlW = Size & 0xFFF;
+      UINT32 OvlH = (Size >> 16) & 0xFFF;
+      UINT64 PlaneBase = Address;
+      BOOLEAN PipeOk = FALSE;
       if ((Layer & (BIT4 | BIT8)) || (Con & BIT9) || Pitch != FB_PITCH ||
-          (Size & 0xFFF) != FB_WIDTH || ((Size >> 16) & 0xFFF) != FB_HEIGHT ||
-          Address < BERYL_FB_BASE || Address > BERYL_FB_BASE + BERYL_FB_SIZE - (UINTN)FB_PITCH * FB_HEIGHT ||
-          (Address - BERYL_FB_BASE) % ((UINTN)FB_PITCH * ALIGN_VALUE (FB_HEIGHT, 32)) != 0 ||
-          (Format & 0x3031F) != 2) { continue; }
+          OvlH != FB_HEIGHT || (Format & 0x3031F) != 2) { continue; }
+      if (OvlW == FB_WIDTH) {
+        PipeOk = TRUE;
+      } else if (OvlW == FB_HALF_WIDTH && Side == 0) {
+        PipeOk = TRUE;
+      } else if (OvlW == FB_HALF_WIDTH && Side == 1 && Address >= FB_HALF_WIDTH * 4U) {
+        PlaneBase = Address - FB_HALF_WIDTH * 4U;
+        PipeOk = TRUE;
+      }
+      if (!PipeOk || PlaneBase < BERYL_FB_BASE ||
+          PlaneBase > BERYL_FB_BASE + BERYL_FB_SIZE - FB_PLANE_SIZE ||
+          (PlaneBase - BERYL_FB_BASE) % FB_PLANE_SIZE != 0) { continue; }
       // This board's inherited format was measured as BGRX (fmt=2).
       BOOLEAN Duplicate = FALSE;
-      for (UINTN J = 0; J < mScanoutCount; J++) { if (mScanouts[J] == Address) { Duplicate = TRUE; } }
-      if (!Duplicate && mScanoutCount < ARRAY_SIZE (mScanouts)) { mScanouts[mScanoutCount++] = Address; }
-      if (Address != BERYL_FB_BASE) { continue; }
+      for (UINTN J = 0; J < mScanoutCount; J++) { if (mScanouts[J] == PlaneBase) { Duplicate = TRUE; } }
+      if (!Duplicate && mScanoutCount < ARRAY_SIZE (mScanouts)) { mScanouts[mScanoutCount++] = PlaneBase; }
+      if (PlaneBase != BERYL_FB_BASE) { continue; }
       if (Found && mInfo.PixelFormat != ((Format & BIT16) ?
           PixelRedGreenBlueReserved8BitPerColor : PixelBlueGreenRedReserved8BitPerColor)) {
         return EFI_UNSUPPORTED;
@@ -266,8 +298,8 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
       &DisplayDevicePath, &gEfiGraphicsOutputProtocolGuid, &mGop, NULL);
   }
   if (EFI_ERROR (Status)) { FreePool (mBlt); mBlt = NULL; }
-  DEBUG ((DEBUG_WARN, "BERYL: GOP status=%r %ux%u pitch=%u format=%u\n",
-    Status, FB_WIDTH, FB_HEIGHT, FB_PITCH, mInfo.PixelFormat));
+  DEBUG ((DEBUG_WARN, "BERYL: GOP status=%r %ux%u pitch=%u format=%u planes=%lu\n",
+    Status, FB_WIDTH, FB_HEIGHT, FB_PITCH, mInfo.PixelFormat, mScanoutCount));
   if (!EFI_ERROR (Status)) {
     EFI_STATUS RefreshStatus = PrepareRefresh ();
     DEBUG ((DEBUG_WARN, "BERYL: refresh setup status=%r\n", RefreshStatus));
