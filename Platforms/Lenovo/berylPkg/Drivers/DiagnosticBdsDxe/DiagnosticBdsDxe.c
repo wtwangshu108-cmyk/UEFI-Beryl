@@ -357,11 +357,11 @@ STATIC VOID EFIAPI DiagnosticEntry (IN EFI_BDS_ARCH_PROTOCOL *This) {
     DiagnosticHalt ();
     return;
   }
-  // Always arm a 20-second one-shot fastboot watchdog so real-hardware tests
-  // return to fastboot automatically with ramoops DRAM intact (no button presses).
+  // Always arm a 31-second (RGU max) one-shot fastboot watchdog so real-hardware tests
+  // show the screen long enough to inspect/photo, then return to fastboot with ramoops intact.
   EFI_STATUS WdtStatus = Mt6991PrepareFastbootRecovery (
-    (CONST VOID *)(UINTN)BERYL_FDT_BASE, 20, "none");
-  DEBUG ((DEBUG_WARN, "BERYL: unattended 20s fastboot watchdog status=%r\n", WdtStatus));
+    (CONST VOID *)(UINTN)BERYL_FDT_BASE, 31, "none");
+  DEBUG ((DEBUG_WARN, "BERYL: unattended 31s fastboot watchdog status=%r\n", WdtStatus));
   if (!EFI_ERROR (WdtStatus)) { mRecoveryArmed = TRUE; }
   // Complete the standard DXE boundary before loading filesystem EFI images.
   // SecurityStub deliberately defers those images until this event is signaled.

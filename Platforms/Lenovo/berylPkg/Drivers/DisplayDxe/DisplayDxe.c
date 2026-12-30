@@ -255,13 +255,19 @@ EFI_STATUS EFIAPI BerylDisplayInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
           Side, Unit, OvlW, OvlH, Pitch, Format, Con));
         continue;
       }
+      // Measured on TB711FU (ZUXOS 2.5.11.157): dual-pipe 3840x2560 with 12 px overlap each side.
+      //   OVL0: offset=0x0000, w=1932 (0x78C), h=2560 (0xA00) -> x=[0, 1932)
+      //   OVL1: offset=0x1DD0 (1908*4), w=1932 (0x78C), h=2560 (0xA00) -> x=[1908, 3840)
       if (OvlW == FB_WIDTH) {
         PipeOk = TRUE;
-      } else if (OvlW == FB_HALF_WIDTH && Side == 0) {
+      } else if (Side == 0 && OvlW >= FB_HALF_WIDTH && OvlW <= FB_WIDTH) {
         PipeOk = TRUE;
-      } else if (OvlW == FB_HALF_WIDTH && Side == 1 && Address >= FB_HALF_WIDTH * 4U) {
-        PlaneBase = Address - FB_HALF_WIDTH * 4U;
-        PipeOk = TRUE;
+      } else if (Side == 1 && OvlW >= FB_HALF_WIDTH && OvlW <= FB_WIDTH) {
+        UINT64 Off = (UINT64)(FB_WIDTH - OvlW) * 4ULL;
+        if (Address >= Off) {
+          PlaneBase = Address - Off;
+          PipeOk = TRUE;
+        }
       }
       if (!PipeOk || PlaneBase < BERYL_FB_BASE ||
           PlaneBase > BERYL_FB_BASE + BERYL_FB_SIZE - FB_PLANE_SIZE ||
