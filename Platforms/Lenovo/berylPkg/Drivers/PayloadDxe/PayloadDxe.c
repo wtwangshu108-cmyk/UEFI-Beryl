@@ -8,7 +8,12 @@
 #include <Library/DebugLib.h>
 #include <Library/DxeServicesLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/Mt6991PlatformLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+
+#define BERYL_DIRECT_PAYLOAD_OFFSET 0x00200000ULL
+#define BERYL_DIRECT_PAYLOAD_MAGIC  0x5941504C59524542ULL /* "BERYLPAY" LE */
+#define BERYL_DIRECT_PAYLOAD_MAX    0x03D00000U
 
 STATIC UINT8 *mData;
 STATIC UINTN mSize;
@@ -64,17 +69,34 @@ EFI_STATUS EFIAPI BerylPayloadInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
   EFI_STATUS Status;
   EFI_HANDLE Handle = NULL;
   UINT32 Sectors;
-  Status = GetSectionFromAnyFv (&gBerylPayloadFileGuid, EFI_SECTION_RAW, 0, (VOID **)&mData, &mSize);
-  if (EFI_ERROR (Status)) { return Status; }
+  BOOLEAN FromFdTail = FALSE;
+  UINT8 *Direct = (UINT8 *)(UINTN)(BERYL_FD_BASE + BERYL_DIRECT_PAYLOAD_OFFSET);
+  if (ReadUnaligned64 ((UINT64 *)Direct) == BERYL_DIRECT_PAYLOAD_MAGIC) {
+    UINT32 DirectSize = ReadUnaligned32 ((UINT32 *)(Direct + 8));
+    if (DirectSize >= 512 && DirectSize <= BERYL_DIRECT_PAYLOAD_MAX && DirectSize % 512 == 0) {
+      mData = Direct + 16;
+      mSize = DirectSize;
+      FromFdTail = TRUE;
+      DEBUG ((DEBUG_WARN, "BERYL: using direct FD-tail payload at %p bytes=%u\n", mData, DirectSize));
+    }
+  }
+  if (!FromFdTail) {
+    Status = GetSectionFromAnyFv (&gBerylPayloadFileGuid, EFI_SECTION_RAW, 0, (VOID **)&mData, &mSize);
+    if (EFI_ERROR (Status)) { return Status; }
+  }
   // Host packaging hashes the entire volume. Recheck the FAT BPB and length
   // before publishing a provider so malformed lengths never escape the buffer.
   if (mSize < 512 || mSize > 0x4000000 || mSize % 512 != 0 ||
       mData[510] != 0x55 || mData[511] != 0xAA || ReadUnaligned16 ((UINT16 *)(mData + 11)) != 512) {
-    FreePool (mData); mData = NULL; return EFI_COMPROMISED_DATA;
+    if (!FromFdTail) { FreePool (mData); }
+    mData = NULL; return EFI_COMPROMISED_DATA;
   }
   Sectors = ReadUnaligned16 ((UINT16 *)(mData + 19));
   if (Sectors == 0) { Sectors = ReadUnaligned32 ((UINT32 *)(mData + 32)); }
-  if (Sectors != mSize / 512) { FreePool (mData); mData = NULL; return EFI_COMPROMISED_DATA; }
+  if (Sectors != mSize / 512) {
+    if (!FromFdTail) { FreePool (mData); }
+    mData = NULL; return EFI_COMPROMISED_DATA;
+  }
   mMedia.MediaId = 1;
   mMedia.MediaPresent = TRUE;
   mMedia.LogicalPartition = TRUE;
@@ -84,7 +106,11 @@ EFI_STATUS EFIAPI BerylPayloadInitialize (EFI_HANDLE Image, EFI_SYSTEM_TABLE *Sy
   mMedia.LastBlock = mSize / 512 - 1;
   Status = gBS->InstallMultipleProtocolInterfaces (&Handle,
     &gEfiDevicePathProtocolGuid, &mPath, &gEfiBlockIoProtocolGuid, &mBlockIo, NULL);
-  DEBUG ((DEBUG_WARN, "BERYL: RAM payload BlockIo status=%r bytes=%lu readonly=1\n", Status, mSize));
-  if (EFI_ERROR (Status)) { FreePool (mData); mData = NULL; }
+  DEBUG ((DEBUG_WARN, "BERYL: RAM payload BlockIo status=%r bytes=%lu readonly=1 direct=%u\n",
+    Status, mSize, FromFdTail));
+  if (EFI_ERROR (Status)) {
+    if (!FromFdTail) { FreePool (mData); }
+    mData = NULL;
+  }
   return Status;
 }

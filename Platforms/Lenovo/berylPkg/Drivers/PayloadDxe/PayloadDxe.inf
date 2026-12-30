@@ -10,6 +10,7 @@
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   berylPkg/beryl.dec
+  MT6991Pkg/MT6991Pkg.dec
 [LibraryClasses]
   BaseLib
   BaseMemoryLib
