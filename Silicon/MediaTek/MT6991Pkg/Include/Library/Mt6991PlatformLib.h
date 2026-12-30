@@ -14,16 +14,15 @@
 #define BERYL_FDT_SIZE       0x00100000ULL
 #define BERYL_HEAP_BASE      0xC5200000ULL
 #define BERYL_HEAP_SIZE      0x08000000ULL
-// TODO(live.fdt): verify ramoops mem_address/mem_size from TB711FU 2.0.10.171!
+// Verified on TB711FU ZUXOS 2.5.11.157 live.fdt (/reserved-memory/mblock-2-pstore & cmdline).
 #define BERYL_PSTORE_BASE    0xAEC00000ULL
-#define BERYL_PSTORE_SIZE    0x00410000ULL
-// Verified ramoops layout: 0x410000 - console(2M) - pmsg(2M) - ftrace(4K).
+#define BERYL_PSTORE_SIZE    0x00310000ULL
+// Verified ramoops layout: 0x310000 - console(2M) - pmsg(1M) - ftrace(4K) = 0xF000 records.
 #define BERYL_CONSOLE_BASE   (BERYL_PSTORE_BASE + 0xF000)
 #define BERYL_CONSOLE_SIZE   0x00200000U
-// TODO(live.fdt): PLACEHOLDER from Dali/Turner! Replace with TB711FU live.fdt
-// values (UniXNU-Beryl commits hinted 0xF8F70000; MUST verify on 2.0.10.171!)
+// Verified on TB711FU ZUXOS 2.5.11.157 live.fdt (mblock-14-framebuffer & atag,videolfb).
 #define BERYL_FB_BASE        0xF8F70000ULL
-#define BERYL_FB_SIZE        0x02580000ULL
+#define BERYL_FB_SIZE        0x07080000ULL
 #define BERYL_GPIO_BASE      0x1002D000ULL
 #define BERYL_WDT_BASE       0x1C010000ULL
 #define BERYL_PMIF_BASE      0x1C01A000ULL

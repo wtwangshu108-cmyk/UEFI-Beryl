@@ -26,9 +26,9 @@ def io_tree():
                 continue
             base = 0x32830000 + side * 0x400000 + unit * 0x10000
             nodes.append(f'disp-ovl{side}-exdma{unit}@{base:x} {{ reg = <0 0x{base:x} 0 0x1000>; }};')
-    extra = '''chosen { atag,videolfb-fb_base_l = <0xfc990000>; atag,videolfb-fb_base_h = <0>;
-                       atag,videolfb-vramSize = <0x3660000>; };
-               gpio-keys { volumedown { gpios = <42 60 1>; linux,code = <115>; }; };
+    extra = '''chosen { atag,videolfb-fb_base_l = <0xf8f70000>; atag,videolfb-fb_base_h = <0>;
+                       atag,videolfb-vramSize = <0x7080000>; };
+               gpio-keys { volumedown { gpios = <42 60 1>; linux,code = <114>; }; };
                watchdog@1c010000 { compatible = "mediatek,mt6991-wdt", "mediatek,mt6589-wdt";
                                    reg = <0 0x1c010000 0 0x1000>; };
                spmi@1c01a000 { compatible = "mediatek,mt6991-spmi";
@@ -38,12 +38,12 @@ def io_tree():
                  spmi-dev-mask = <0x85c0>; #address-cells = <2>; #size-cells = <0>;
                  pmic@4 { compatible = "mediatek,mt6363"; reg = <4 0>;
                    mt6363keys { compatible = "mediatek,mt6363-keys";
-                     power { linux,keycodes = <116>; }; home { linux,keycodes = <114>; };
+                     power { linux,keycodes = <116>; }; home { linux,keycodes = <115>; };
                    };
                  };
                };
                soc { #address-cells = <2>; #size-cells = <2>; ''' + ''.join(nodes) + ' };'
-    return Fdt(tree(extra=extra, reserved='mblock-15-framebuffer { reg = <0 0xfc990000 0 0x3660000>; };'))
+    return Fdt(tree(extra=extra, reserved='mblock-14-framebuffer { reg = <0 0xf8f70000 0 0x7080000>; };'))
 
 
 class PreflightTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class PreflightTests(unittest.TestCase):
 
     def test_changed_pmic_key_binding_rejected(self):
         f = io_tree()
-        f.nodes['/spmi@1c01a000/pmic@4/mt6363keys/home']['linux,keycodes'] = bytes.fromhex('00000073')
+        f.nodes['/spmi@1c01a000/pmic@4/mt6363keys/home']['linux,keycodes'] = bytes.fromhex('00000072')
         with self.assertRaisesRegex(ValueError, 'MT6363 key binding'):
             f.validate_io()
 
@@ -128,7 +128,7 @@ class PreflightTests(unittest.TestCase):
     def test_protected_framebuffer_rejected(self):
         f = io_tree()
         f.nodes['/protected'] = {'compatible': b'pkvm,protected-region\0',
-                                 'reg': bytes.fromhex('00000000fc9900000000000000001000')}
+                                 'reg': bytes.fromhex('00000000f8f700000000000000001000')}
         with self.assertRaisesRegex(ValueError, 'framebuffer overlaps protected'):
             f.validate_io()
 

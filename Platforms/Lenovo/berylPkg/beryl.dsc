@@ -25,11 +25,11 @@
   gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0xC5000000
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"Lenovo"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"REDMI K Pad"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Legion Y900 11"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"beryl"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"25079RPDCC"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"TB711FU"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"beryl"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek Dimensity 9400+"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek Dimensity 9500s"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"MT6991"
 
 [Components]

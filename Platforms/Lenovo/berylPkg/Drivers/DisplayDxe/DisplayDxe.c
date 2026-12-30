@@ -176,7 +176,7 @@ STATIC BOOLEAN CheckFramebuffer (VOID) {
   CONST UINT32 *Low, *High, *Size, *Reg;
   if (FdtCheckHeader (Fdt)) { return FALSE; }
   Chosen = FdtPathOffset (Fdt, "/chosen");
-  Reserved = FdtPathOffset (Fdt, "/reserved-memory/mblock-15-framebuffer");
+  Reserved = FdtPathOffset (Fdt, "/reserved-memory/mblock-14-framebuffer");
   Low = FdtGetProp (Fdt, Chosen, "atag,videolfb-fb_base_l", &Length);
   if (Low == NULL || Length != 4 || Fdt32ToCpu (*Low) != BERYL_FB_BASE) { return FALSE; }
   High = FdtGetProp (Fdt, Chosen, "atag,videolfb-fb_base_h", &Length);

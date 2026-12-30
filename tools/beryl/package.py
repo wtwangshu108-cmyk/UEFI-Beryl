@@ -36,18 +36,18 @@ def main():
         raise SystemExit("UEFI/UniXNU checkout differs from the device board.toml commit pins")
     if not manifest.get("complete") or manifest.get("product") != "TB711FU":
         raise SystemExit("A complete verified beryl backup is required")
-    expected_ramoops = {"mem_address": 0xAEC00000, "mem_size": 0x410000, "record_size": 4096,
-                        "console_size": 0x200000, "pmsg_size": 0x200000, "ftrace_size": 4096, "ecc": 0, "mem_type": 0}
+    expected_ramoops = {"mem_address": 0xAEC00000, "mem_size": 0x310000, "record_size": 4096,
+                        "console_size": 0x200000, "pmsg_size": 0x100000, "ftrace_size": 4096, "ecc": 0, "mem_type": 0}
     if manifest.get("ramoops") != expected_ramoops:
         raise SystemExit("Ramoops parameters differ or were not backed up: review the console layout before packaging")
-    for name in ("boot_a.img", "runtime.dtb"):
+    for name in ("boot_b.img", "runtime.dtb"):
         data = (args.backup / name).read_bytes()
         if hashlib.sha256(data).hexdigest() != manifest["files"][name]["sha256"]:
             raise SystemExit("Backup checksum mismatch: " + name)
     tree = Fdt((args.backup / "runtime.dtb").read_bytes())
     layout = tree.validate()
     io_layout = tree.validate_io()
-    boot = (args.backup / "boot_a.img").read_bytes()
+    boot = (args.backup / "boot_b.img").read_bytes()
     if boot[:8] != b"ANDROID!" or struct.unpack_from("<I", boot, 40)[0] != 4:
         raise SystemExit("Expected boot header v4")
     if boot[4096:4100] != bytes.fromhex("02214c18"):
@@ -82,7 +82,7 @@ def main():
     struct.pack_into("<I", header, 1580, 0)  # old GKI boot signature does not cover this image
     image = bytes(header) + compressed
     image += bytes((-len(image)) % 4096)
-    limit = manifest["files"]["boot_a.img"]["bytes"]
+    limit = manifest["files"]["boot_b.img"]["bytes"]
     if len(image) > limit:
         raise SystemExit("Boot image exceeds test boot partition")
     target = out / "UniXNU-beryl-uefi-boot.img"

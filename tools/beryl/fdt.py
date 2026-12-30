@@ -87,13 +87,13 @@ class Fdt:
     def validate_io(self):
         """Verify reserved framebuffer, MMIO map and watchdog handoff contract."""
         self.validate()
-        framebuffer = (0xFC990000, 0x3660000)
+        framebuffer = (0xF8F70000, 0x7080000)
         chosen = self.nodes.get('/chosen', {})
         expected = {'atag,videolfb-fb_base_l': framebuffer[0],
                     'atag,videolfb-fb_base_h': 0, 'atag,videolfb-vramSize': framebuffer[1]}
         if any(chosen.get(k) != struct.pack('>I', v) for k, v in expected.items()):
             raise ValueError('LK framebuffer tag mismatch')
-        if self.reg('/reserved-memory/mblock-15-framebuffer') != [framebuffer]:
+        if self.reg('/reserved-memory/mblock-14-framebuffer') != [framebuffer]:
             raise ValueError('framebuffer reservation mismatch')
         lo, count = framebuffer
         if not any(base <= lo and lo + count <= base + size for base, size in self.reg('/memory')):
@@ -121,7 +121,7 @@ class Fdt:
         key = self.nodes.get('/gpio-keys/volumedown', {})
         controller = self.nodes['/soc/pinctrl@1002d000']
         pins = controller.get('phandle', controller.get('linux,phandle'))
-        if pins is None or key.get('gpios') != pins + struct.pack('>II', 60, 1) or key.get('linux,code') != struct.pack('>I', 115):
+        if pins is None or key.get('gpios') != pins + struct.pack('>II', 60, 1) or key.get('linux,code') != struct.pack('>I', 114):
             raise ValueError('GPIO60 key binding mismatch')
         spmi = self.nodes.get('/spmi@1c01a000', {})
         expected_spmi = [(0x1c01a000, 0x8ff), (0x1c01c000, 0x100),
@@ -139,6 +139,6 @@ class Fdt:
                 b'mediatek,mt6363' not in pmic.get('compatible', b'').split(b'\0') or
                 b'mediatek,mt6363-keys' not in keys.get('compatible', b'').split(b'\0') or
                 self.nodes.get(keys_path + '/power', {}).get('linux,keycodes') != struct.pack('>I', 116) or
-                self.nodes.get(keys_path + '/home', {}).get('linux,keycodes') != struct.pack('>I', 114)):
+                self.nodes.get(keys_path + '/home', {}).get('linux,keycodes') != struct.pack('>I', 115)):
             raise ValueError('MT6363 key binding mismatch')
         return {'framebuffer': framebuffer, 'mmio_probe_nodes': len(regions) + 2, 'gpio_key': 60, 'pmic_key_sid': 4}
