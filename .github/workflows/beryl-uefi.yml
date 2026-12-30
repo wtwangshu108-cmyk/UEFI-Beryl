@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential clang llvm lld nasm uuid-dev gcc-aarch64-linux-gnu \
-            python3-venv mono-devel gettext mtools
+            python3-venv mono-devel gettext mtools lz4
 
       - name: Python environment
         run: |
@@ -107,6 +107,29 @@ jobs:
           set -euo pipefail
           .venv/bin/python build_uefi.py -d beryl -r DEBUG 2>&1 | tee build-beryl-uefi.log
 
+      - name: Build BerylShim and legacy-LZ4 Image payload
+        run: |
+          set -euo pipefail
+          clang --target=aarch64-none-elf -c BootShim/BerylShim.S \
+            -o out/BerylShim.o -DFD_BASE=0xc1000000 -DFD_SIZE=0x4000000
+          ld.lld -m aarch64elf --image-base=0 -Ttext=0 -e _start \
+            out/BerylShim.o -o out/BerylShim.elf
+          llvm-objcopy -O binary out/BerylShim.elf out/BerylShim.bin
+          python3 - <<'PY'
+          import pathlib, struct, subprocess
+          shim = pathlib.Path("out/BerylShim.bin").read_bytes()
+          fd = pathlib.Path("Build/berylPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd").read_bytes()
+          assert len(shim) == 4096, len(shim)
+          assert len(fd) == 0x4000000, len(fd)
+          raw = shim + fd
+          assert raw[56:60] == b"ARM\x64"
+          assert struct.unpack_from("<Q", raw, 16)[0] == len(raw)
+          comp = subprocess.check_output(["lz4", "-l", "-c"], input=raw)
+          assert subprocess.check_output(["lz4", "-d", "-c"], input=comp) == raw
+          pathlib.Path("out/Image.lz4").write_bytes(comp)
+          print(f"BerylShim=4096 FD={len(fd)} Image.lz4={len(comp)}")
+          PY
+
       - name: Diagnose Mu patch state on failure
         if: failure()
         run: |
@@ -132,6 +155,8 @@ jobs:
             package.log
             darwinboot.log
             out/payload.img
+            out/BerylShim.bin
+            out/Image.lz4
             out/package/Build/Out/AARCH64-DEBUG/*.efi
             Build/berylPkg/DEBUG_CLANGPDB/FV/*.inf
           if-no-files-found: warn
