@@ -79,10 +79,7 @@ jobs:
           p = Path(sys.argv[1])
           s = p.read_text()
           old = '    Print (L"DARWINBOOT: loader v2 installed EL%u\\n", (UINT32)(DarwinCurrentEl () >> 2));'
-          new = '''    DEBUG ((DEBUG_WARN, "DARWINBOOT: loader v2 installed EL%u\\n", (UINT32)(DarwinCurrentEl () >> 2)));
-    if ((gST != NULL) && (gST->ConOut != NULL)) {
-      Print (L"DARWINBOOT: loader v2 installed EL%u\\n", (UINT32)(DarwinCurrentEl () >> 2));
-    }'''
+          new = '    DEBUG ((DEBUG_WARN, "DARWINBOOT: loader v2 installed EL%u\\n", (UINT32)(DarwinCurrentEl () >> 2)));\n    if ((gST != NULL) && (gST->ConOut != NULL)) {\n      Print (L"DARWINBOOT: loader v2 installed EL%u\\n", (UINT32)(DarwinCurrentEl () >> 2));\n    }'
           assert old in s, "DarwinBootEntry Print anchor not found"
           p.write_text(s.replace(old, new, 1))
           print("Guarded DarwinBootEntry Print against NULL gST->ConOut")
