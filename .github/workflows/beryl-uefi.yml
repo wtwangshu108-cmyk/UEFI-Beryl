@@ -69,8 +69,8 @@ jobs:
         run: |
           set -euo pipefail
           git init ../UniXNU
-          git -C ../UniXNU remote add origin https://github.com/neilxie222/UniXNU.git
-          git -C ../UniXNU fetch --depth 1 origin 83dadfe498e6b2259b9d03b0e979756b50e45808
+          git -C ../UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C ../UniXNU fetch --depth 1 origin 114d5fa7cfd0a8108a5c40e95dea0fd6c6aa1197
           git -C ../UniXNU checkout -q FETCH_HEAD
           git -C ../UniXNU submodule update --init --depth 1 -- drivers/DarwinBoot
           git init ../UniXNU-Beryl
