@@ -87,6 +87,7 @@ jobs:
           UNIXNU_EDK2="$GITHUB_WORKSPACE/Mu_Basecore" UNIXNU_BUILD_DIR="$GITHUB_WORKSPACE/out/package" \
             bash "$UNIXNU/package/build.sh" -b DEBUG -t CLANGPDB 2>&1 | tee package.log
           UNIXNU_EDK2="$GITHUB_WORKSPACE/Mu_Basecore" TARGET=DEBUG \
+            CONF_PATH="$GITHUB_WORKSPACE/out/package/Build/Conf" CLANG_BIN="/usr/bin/" \
             bash "$UNIXNU/scripts/build-darwinboot.sh" 2>&1 | tee darwinboot.log
 
       - name: Build the UEFI-only menu payload
